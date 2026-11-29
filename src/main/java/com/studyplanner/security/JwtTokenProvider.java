@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 
@@ -39,14 +40,15 @@ public class JwtTokenProvider {
 
     public String generateToken(Authentication authentication) {
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        Date now = new Date();
-        List<String> roles = userDetails.getAuthorities().stream()
-                .map(a -> a.getAuthority())
-                .toList();
+        return generateToken(userDetails.getUsername(),
+                userDetails.getAuthorities().stream().map(a -> a.getAuthority()).toList());
+    }
 
+    public String generateToken(String username, Collection<String> roles) {
+        Date now = new Date();
         return Jwts.builder()
-                .subject(userDetails.getUsername())
-                .claim("roles", roles)
+                .subject(username)
+                .claim("roles", List.copyOf(roles))
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + jwtExpirationMs))
                 .signWith(key)

@@ -1,5 +1,6 @@
 package com.studyplanner.service;
 
+import com.studyplanner.dto.PaginaResponse;
 import com.studyplanner.dto.TarefaRequest;
 import com.studyplanner.dto.TarefaResponse;
 import com.studyplanner.entity.Materia;
@@ -8,9 +9,17 @@ import com.studyplanner.entity.Usuario;
 import com.studyplanner.exception.RecursoNaoEncontradoException;
 import com.studyplanner.repository.MateriaRepository;
 import com.studyplanner.repository.TarefaRepository;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -43,6 +52,39 @@ public class TarefaService {
                 .thenComparing(Tarefa::getId);
         return tarefaRepository.findByUsuarioId(usuarioAtual.obter(email).getId()).stream()
                 .sorted(ordem).map(TarefaResponse::de).toList();
+    }
+
+    /** Busca paginada com filtros opcionais; sempre restrita as tarefas do usuario. */
+    @Transactional(readOnly = true)
+    public PaginaResponse<TarefaResponse> buscar(String email, Tarefa.StatusTarefa status,
+                                                 Tarefa.Prioridade prioridade, Long materiaId, String q,
+                                                 LocalDate vencimentoAte, String ordenar, int pagina, int tamanho) {
+        Long usuarioId = usuarioAtual.obter(email).getId();
+        Specification<Tarefa> spec = (root, query, cb) -> {
+            // evita N+1 na materia, exceto na consulta de contagem da paginacao
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                root.fetch("materia", JoinType.LEFT);
+            }
+            List<Predicate> filtros = new ArrayList<>();
+            filtros.add(cb.equal(root.get("usuario").get("id"), usuarioId));
+            if (status != null) filtros.add(cb.equal(root.get("status"), status));
+            if (prioridade != null) filtros.add(cb.equal(root.get("prioridade"), prioridade));
+            if (materiaId != null) filtros.add(cb.equal(root.get("materia").get("id"), materiaId));
+            if (vencimentoAte != null) {
+                filtros.add(cb.lessThanOrEqualTo(root.<LocalDate>get("dataEntrega"), vencimentoAte));
+            }
+            if (q != null && !q.isBlank()) {
+                String termo = "%" + q.trim().toLowerCase()
+                        .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                filtros.add(cb.like(cb.lower(root.<String>get("titulo")), termo, '\\'));
+            }
+            return cb.and(filtros.toArray(new Predicate[0]));
+        };
+        Sort ordem = "recentes".equalsIgnoreCase(ordenar)
+                ? Sort.by(Sort.Direction.DESC, "id")
+                : Sort.by(Sort.Direction.ASC, "dataEntrega").and(Sort.by(Sort.Direction.ASC, "id"));
+        Pageable pageable = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamanho, 1), 100), ordem);
+        return PaginaResponse.de(tarefaRepository.findAll(spec, pageable), TarefaResponse::de);
     }
 
     @Transactional

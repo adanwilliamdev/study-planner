@@ -28,16 +28,19 @@ public class AuthService {
     private final JwtTokenProvider tokenProvider;
     private final UsuarioAtualService usuarioAtual;
     private final LoginRateLimiter rateLimiter;
+    private final RefreshTokenService refreshTokens;
 
     public AuthService(AuthenticationManager authenticationManager, UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder, JwtTokenProvider tokenProvider,
-                       UsuarioAtualService usuarioAtual, LoginRateLimiter rateLimiter) {
+                       UsuarioAtualService usuarioAtual, LoginRateLimiter rateLimiter,
+                       RefreshTokenService refreshTokens) {
         this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.usuarioAtual = usuarioAtual;
         this.rateLimiter = rateLimiter;
+        this.refreshTokens = refreshTokens;
     }
 
     public AuthResponse login(LoginRequest req, String ip) {
@@ -53,7 +56,20 @@ public class AuthService {
         }
         rateLimiter.registrarSucesso(chave);
         Usuario usuario = usuarioAtual.obter(auth.getName());
-        return AuthResponse.bearer(tokenProvider.generateToken(auth), usuario.getNome(), usuario.getEmail());
+        return AuthResponse.bearer(tokenProvider.generateToken(auth), refreshTokens.emitir(usuario),
+                usuario.getNome(), usuario.getEmail());
+    }
+
+    /** Troca um refresh token valido por um novo par (access + refresh). */
+    public AuthResponse renovar(String refreshToken) {
+        RefreshTokenService.Rotacao r = refreshTokens.rotacionar(refreshToken);
+        Usuario u = r.usuario();
+        return AuthResponse.bearer(tokenProvider.generateToken(u.getEmail(), u.getRoles()), r.refreshToken(),
+                u.getNome(), u.getEmail());
+    }
+
+    public void sair(String refreshToken) {
+        refreshTokens.revogar(refreshToken);
     }
 
     public void registrar(RegisterRequest req) {
