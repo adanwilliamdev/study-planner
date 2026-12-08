@@ -1,5 +1,7 @@
 # 📚 Study Planner API
 
+Aplicação **100% Java**: API REST + interface web em **Vaadin Flow** (sem JavaScript escrito à mão).
+
 API REST **100% Java** para organização da rotina de estudos: autenticação JWT, matérias, tarefas, cronograma semanal, sessões de foco (Pomodoro), estatísticas, materiais de estudo e notificações em tempo real via WebSocket.
 
 ![Java](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=openjdk)
@@ -44,9 +46,13 @@ study-planner-api/
 └── pom.xml
 ```
 
+## 🖥️ Interface web (Vaadin Flow)
+
+Abra `http://localhost:8080` após subir a aplicação: login/cadastro, painel semanal (foco por dia e por matéria, sequência, atrasos), tarefas com filtro e prazo, matérias e timer Pomodoro que registra o foco ao fim de cada bloco. Telas em `src/main/java/com/studyplanner/ui`, estilos em `frontend/styles/app.css`. A API JWT continua em `/api/**`, com cadeia de segurança própria; a interface usa sessão.
+
 ## 🚀 Executando
 
-Pré-requisitos: JDK 17+ e Maven 3.9+.
+Pré-requisitos: JDK 17+ e Maven 3.9+ (a primeira execução baixa o Node do Vaadin automaticamente). Para build de produção: `mvn -Pproduction package`.
 
 ```bash
 mvn spring-boot:run
