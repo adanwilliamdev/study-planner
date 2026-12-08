@@ -18,3 +18,8 @@ Thumbs.db
 # Segredos locais
 .env
 .env.local
+
+# Vaadin
+node_modules/
+frontend/generated/
+src/main/bundles/
